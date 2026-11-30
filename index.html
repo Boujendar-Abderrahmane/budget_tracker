@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>My Budget</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14262e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#eef2f4;--surface:#fff;--ink:#14262e;--mute:#5d7079;--line:#d5dfe3;--in:#0e7a6e;--out:#4338ca;--warn:#b45309;--soft:#e4ebee}
@@ -12,7 +18,7 @@
 :root[data-theme="dark"]{--bg:#0e1a20;--surface:#16262e;--ink:#e8f0f3;--mute:#93a8b1;--line:#27404b;--in:#3fc7b5;--out:#9ca3ff;--warn:#f0b35a;--soft:#1d323c}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
 h1{font-size:1.6rem;font-weight:800;margin:0 0 4px}
 h2{font-size:1.1rem;font-weight:800;margin:0 0 12px}
@@ -370,5 +376,6 @@ load();
 $('cur').value=S.cur;$('date').value=today();$('month').value=today().slice(0,7);
 setType('expense');render();renderManage();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 </body>
 </html>
