@@ -58,6 +58,13 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:.8rem}
 .chip{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
 .chip button{border:0;background:none;padding:9px 12px;cursor:pointer;font-weight:600}
 .chip .ed{color:var(--mute);font-weight:400;font-size:.85rem;border-left:1px solid var(--line)}
+
+main{padding-bottom:104px}
+.view{display:none}.view.on{display:block}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:20}
+nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:6px 2px;color:var(--mute);font-size:.72rem;font-weight:600;cursor:pointer}
+nav.tabs button.on{color:var(--out)}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -67,6 +74,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:.8rem}
   <label style="margin:0">Month<input type="month" id="month"></label>
 </div>
 
+<div class="view on" id="v-home">
 <div class="tot">
   <div><small>Income</small><b class="in" id="tIn">0</b></div>
   <div><small>Spent</small><b class="out" id="tOut">0</b></div>
@@ -99,6 +107,14 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:.8rem}
 </section>
 
 <section>
+  <h2>Recent</h2>
+  <div id="recent"></div>
+  <button class="ghost" id="seeAll" type="button" style="margin-top:8px">See all entries</button>
+</section>
+</div>
+
+<div class="view" id="v-add">
+<section>
   <h2>Add an entry</h2>
   <div class="seg" role="group" aria-label="Entry type">
     <button type="button" class="e on" id="bE">Expense</button>
@@ -118,6 +134,9 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:.8rem}
   <p class="empty" id="msg" role="status" style="margin:8px 0 0"></p>
 </section>
 
+</div>
+
+<div class="view" id="v-stats">
 <section>
   <h2>Analysis</h2>
   <div id="insights"></div>
@@ -130,11 +149,17 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:.8rem}
   <div id="subs"></div>
 </section>
 
+</div>
+
+<div class="view" id="v-hist">
 <section>
   <h2>Entries</h2>
   <div id="list"></div>
 </section>
 
+</div>
+
+<div class="view" id="v-set">
 <section>
   <h2>My categories and types</h2>
   <p class="sub">Add your own categories and types. They are saved and show up everywhere in the app.</p>
@@ -166,7 +191,15 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:.8rem}
   </div>
   <label style="margin-top:12px">Currency symbol<input id="cur" maxlength="4" style="max-width:100px"></label>
 </section>
+</div>
 </main>
+<nav class="tabs" aria-label="Main">
+<button type="button" data-v="home" class="on" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+<button type="button" data-v="add"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</button>
+<button type="button" data-v="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/></svg>Analysis</button>
+<button type="button" data-v="hist"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>History</button>
+<button type="button" data-v="set"><svg viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg>Settings</button>
+</nav>
 
 <script>
 var CATS={
@@ -232,7 +265,9 @@ function render(){renderQuick();
   var sorted=m.slice().sort(function(a,b){return b.date<a.date?-1:b.date>a.date?1:b.id-a.id});
   $('list').innerHTML=sorted.length?sorted.map(function(x){
     return '<div class="li"><div><b>'+esc(x.cat)+' · '+esc(x.sub)+'</b><small>'+esc(x.date)+(x.note?' · '+esc(x.note):'')+'</small></div><div style="text-align:right"><b class="'+(x.type==='income'?'in':'out')+'">'+(x.type==='income'?'+':'−')+money(x.amount)+'</b><br><button data-id="'+x.id+'" aria-label="Delete entry">Delete</button></div></div>'}).join('')
-    :'<p class="empty">No entries this month. Add your first one above.</p>';
+    :'<p class="empty">No entries this month. Tap Add to log your first one.</p>';
+  var rows=$('list').querySelectorAll('.li');
+  $('recent').innerHTML=rows.length?Array.prototype.slice.call(rows,0,5).map(function(r){return r.outerHTML}).join(''):'<p class="empty">No entries this month yet.</p>';
 }
 
 function insights(m,inc,exp,tI,tE,cats,food){
@@ -341,6 +376,15 @@ $('mDelCat').onclick=function(){
   else{$('mDelCat').dataset.sure=1;$('mDelCat').textContent='Tap again to delete'}
 };
 
+function show(v){
+  document.querySelectorAll('.view').forEach(function(x){x.classList.toggle('on',x.id==='v-'+v)});
+  document.querySelectorAll('nav.tabs button').forEach(function(b){var on=b.getAttribute('data-v')===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('month').parentNode.style.visibility=(v==='add'||v==='set')?'hidden':'visible';
+  window.scrollTo(0,0);
+}
+document.querySelector('nav.tabs').onclick=function(e){var b=e.target.closest('button');if(b)show(b.getAttribute('data-v'))};
+$('seeAll').onclick=function(){show('hist')};
+
 function toCSV(){
   var q=function(s){return '"'+String(s).replace(/"/g,'""')+'"'};
   return 'date,type,category,subtype,amount,comment\n'+S.items.map(function(x){return [x.date,x.type,q(x.cat),q(x.sub),x.amount,q(x.note||'')].join(',')}).join('\n');
@@ -359,7 +403,7 @@ $('add').onclick=function(){
   save();$('amt').value='';$('note').value='';$('msg').textContent='Saved.';
   $('month').value=($('date').value||today()).slice(0,7);render();
 };
-$('list').onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute('data-id');if(!id)return;
+$('list').onclick=$('recent').onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute('data-id');if(!id)return;
   S.items=S.items.filter(function(x){return String(x.id)!==id});save();render()};
 $('exp').onclick=function(){$('csv').value=toCSV();$('csv').select();try{document.execCommand('copy')}catch(e){}};
 $('imp').onclick=function(){
@@ -374,7 +418,7 @@ $('cur').oninput=function(){S.cur=$('cur').value||'';save();render()};
 
 load();
 $('cur').value=S.cur;$('date').value=today();$('month').value=today().slice(0,7);
-setType('expense');render();renderManage();
+setType('expense');render();renderManage();show('home');
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 </body>
