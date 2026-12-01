@@ -65,6 +65,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--su
 nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:6px 2px;color:var(--mute);font-size:.72rem;font-weight:600;cursor:pointer}
 nav.tabs button.on{color:var(--out)}
 nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.li button{padding:6px 8px;font-size:.95rem;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -115,7 +116,7 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 
 <div class="view" id="v-add">
 <section>
-  <h2>Add an entry</h2>
+  <h2 id="addTitle">Add an entry</h2>
   <div class="seg" role="group" aria-label="Entry type">
     <button type="button" class="e on" id="bE">Expense</button>
     <button type="button" class="i" id="bI">Income</button>
@@ -131,6 +132,7 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
   <label>Comment<input id="note" placeholder="e.g. burger and fries, work lunch"></label>
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rem" style="width:auto;margin:0">Remember as a quick button</label>
   <button class="go" id="add" type="button">Save entry</button>
+  <button class="ghost" id="cancelEdit" type="button" hidden style="width:100%;margin-top:8px">Cancel editing</button>
   <p class="empty" id="msg" role="status" style="margin:8px 0 0"></p>
 </section>
 
@@ -264,7 +266,7 @@ function render(){renderQuick();
 
   var sorted=m.slice().sort(function(a,b){return b.date<a.date?-1:b.date>a.date?1:b.id-a.id});
   $('list').innerHTML=sorted.length?sorted.map(function(x){
-    return '<div class="li"><div><b>'+esc(x.cat)+' · '+esc(x.sub)+'</b><small>'+esc(x.date)+(x.note?' · '+esc(x.note):'')+'</small></div><div style="text-align:right"><b class="'+(x.type==='income'?'in':'out')+'">'+(x.type==='income'?'+':'−')+money(x.amount)+'</b><br><button data-id="'+x.id+'" aria-label="Delete entry">Delete</button></div></div>'}).join('')
+    return '<div class="li"><div><b>'+esc(x.cat)+' · '+esc(x.sub)+'</b><small>'+esc(x.date)+(x.note?' · '+esc(x.note):'')+'</small></div><div style="text-align:right"><b class="'+(x.type==='income'?'in':'out')+'">'+(x.type==='income'?'+':'−')+money(x.amount)+'</b><br><button data-edit="'+x.id+'" aria-label="Edit entry">Edit</button> <button data-id="'+x.id+'" aria-label="Delete entry">Delete</button></div></div>'}).join('')
     :'<p class="empty">No entries this month. Tap Add to log your first one.</p>';
   var rows=$('list').querySelectorAll('.li');
   $('recent').innerHTML=rows.length?Array.prototype.slice.call(rows,0,5).map(function(r){return r.outerHTML}).join(''):'<p class="empty">No entries this month yet.</p>';
@@ -377,6 +379,7 @@ $('mDelCat').onclick=function(){
 };
 
 function show(v){
+  if(v!=='add'&&editingId!==null)cancelEdit();
   document.querySelectorAll('.view').forEach(function(x){x.classList.toggle('on',x.id==='v-'+v)});
   document.querySelectorAll('nav.tabs button').forEach(function(b){var on=b.getAttribute('data-v')===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('month').parentNode.style.visibility=(v==='add'||v==='set')?'hidden':'visible';
@@ -384,6 +387,23 @@ function show(v){
 }
 document.querySelector('nav.tabs').onclick=function(e){var b=e.target.closest('button');if(b)show(b.getAttribute('data-v'))};
 $('seeAll').onclick=function(){show('hist')};
+
+var editingId=null;
+function addOpt(sel,v){if(!Array.prototype.some.call(sel.options,function(o){return o.value===v})){var o=document.createElement('option');o.textContent=v;sel.appendChild(o)}}
+function startEdit(id){
+  var x=S.items.filter(function(i){return String(i.id)===String(id)})[0];if(!x)return;
+  editingId=x.id;setType(x.type);
+  addOpt($('cat'),x.cat);$('cat').value=x.cat;fillSubs();addOpt($('sub'),x.sub);$('sub').value=x.sub;
+  $('amt').value=x.amount;$('date').value=x.date;$('note').value=x.note||'';
+  $('addTitle').textContent='Edit entry';$('add').textContent='Save changes';$('cancelEdit').hidden=false;
+  $('rem').parentNode.style.display='none';$('msg').textContent='';
+  show('add');
+}
+function cancelEdit(){
+  editingId=null;$('addTitle').textContent='Add an entry';$('add').textContent='Save entry';$('cancelEdit').hidden=true;
+  $('rem').parentNode.style.display='flex';$('amt').value='';$('note').value='';$('date').value=today();setType(type);
+}
+$('cancelEdit').onclick=function(){cancelEdit();show('hist')};
 
 function toCSV(){
   var q=function(s){return '"'+String(s).replace(/"/g,'""')+'"'};
@@ -398,12 +418,14 @@ $('month').onchange=render;
 $('add').onclick=function(){
   var a=parseFloat($('amt').value);
   if(!(a>0)){$('msg').textContent='Enter an amount greater than 0.';return}
-  S.items.push({id:Date.now(),type:type,date:$('date').value||today(),cat:$('cat').value,sub:$('sub').value,amount:a,note:$('note').value.trim()});
-  if($('rem').checked){var it=S.items[S.items.length-1];S.presets.push({id:Date.now()+1,name:it.note||it.sub,type:it.type,cat:it.cat,sub:it.sub,amount:it.amount,note:it.note});$('rem').checked=false}
+  var rec={id:Date.now(),type:type,date:$('date').value||today(),cat:$('cat').value,sub:$('sub').value,amount:a,note:$('note').value.trim()};
+  if(editingId!==null){S.items=S.items.map(function(x){return x.id===editingId?Object.assign({},rec,{id:editingId}):x})}else S.items.push(rec);
+  if($('rem').checked){var it=rec;S.presets.push({id:Date.now()+1,name:it.note||it.sub,type:it.type,cat:it.cat,sub:it.sub,amount:it.amount,note:it.note});$('rem').checked=false}
   save();$('amt').value='';$('note').value='';$('msg').textContent='Saved.';
   $('month').value=($('date').value||today()).slice(0,7);render();
+  if(editingId!==null){cancelEdit();show('hist')}
 };
-$('list').onclick=$('recent').onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute('data-id');if(!id)return;
+$('list').onclick=$('recent').onclick=function(e){var ed=e.target.getAttribute&&e.target.getAttribute('data-edit');if(ed){startEdit(ed);return}var id=e.target.getAttribute&&e.target.getAttribute('data-id');if(!id)return;if(String(editingId)===id)cancelEdit();
   S.items=S.items.filter(function(x){return String(x.id)!==id});save();render()};
 $('exp').onclick=function(){$('csv').value=toCSV();$('csv').select();try{document.execCommand('copy')}catch(e){}};
 $('imp').onclick=function(){
