@@ -72,7 +72,7 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 <main>
 <div class="head">
   <div><h1>My budget</h1><p class="sub" style="margin:0">Log what comes in and what goes out.</p></div>
-  <label style="margin:0">Month<input type="month" id="month"></label>
+  <label style="margin:0">Show<select id="month"></select></label>
 </div>
 
 <div class="view on" id="v-home">
@@ -134,6 +134,7 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
   <button class="go" id="add" type="button">Save entry</button>
   <button class="ghost" id="cancelEdit" type="button" hidden style="width:100%;margin-top:8px">Cancel editing</button>
   <p class="empty" id="msg" role="status" style="margin:8px 0 0"></p>
+  <button class="ghost" id="showIt" type="button" hidden style="margin-top:8px"></button>
 </section>
 
 </div>
@@ -163,6 +164,12 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 
 <div class="view" id="v-set">
 <section>
+  <h2>Currency</h2>
+  <label>Show amounts in<select id="curSel"><option value="MAD">MAD – Moroccan dirham</option><option value="DH">DH – dirham</option><option value="$">$ – Dollar</option><option value="€">€ – Euro</option><option value="£">£ – Pound</option><option value="custom">Other…</option></select></label>
+  <label id="curL" hidden>Your symbol or code<input id="cur" maxlength="6" style="max-width:120px"></label>
+</section>
+
+<section>
   <h2>My categories and types</h2>
   <p class="sub">Add your own categories and types. They are saved and show up everywhere in the app.</p>
   <div class="row">
@@ -185,13 +192,14 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 <section>
   <h2>Export and import</h2>
   <p class="sub">Copy your data as CSV to analyze it elsewhere, or paste a CSV here to load it.</p>
+  <p class="empty" id="ioMsg" role="status" style="margin:0 0 8px"></p>
   <textarea id="csv" aria-label="CSV data"></textarea>
   <div class="actions" style="margin-top:10px">
     <button class="ghost" id="exp" type="button">Show CSV</button>
     <button class="ghost" id="imp" type="button">Import CSV</button>
     <button class="ghost" id="clr" type="button">Delete everything</button>
   </div>
-  <label style="margin-top:12px">Currency symbol<input id="cur" maxlength="4" style="max-width:100px"></label>
+  
 </section>
 </div>
 </main>
@@ -217,12 +225,12 @@ var CATS={
 };
 var INC={'Income':['Salary','Side job','Gift','Other']};
 var WANTS=['Fun','Clothes'];
-var S={items:[],presets:[],cur:'$'},type='expense',KEY='budget-v1';
+var S={items:[],presets:[],cur:'MAD',after:true},type='expense',KEY='budget-v1';
 var $=function(i){return document.getElementById(i)};
 
-function load(){try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(d&&d.items){S=d}if(!S.presets)S.presets=[];if(S.cats)CATS=S.cats;if(S.inc)INC=S.inc;}}catch(e){}}
+function load(){try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(d&&d.items){S=d}if(!S.presets)S.presets=[];if(S.cats)CATS=S.cats;if(S.inc)INC=S.inc;if(S.after===undefined){if(!S.cur||S.cur==='$'){S.cur='MAD';S.after=true}else S.after=false}var seen={};S.items.forEach(function(x){if(seen[x.id])x.id=uid();seen[x.id]=1});}}catch(e){}}
 function save(){S.cats=CATS;S.inc=INC;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function money(n){return S.cur+(Math.round(n*100)/100).toLocaleString(undefined,{maximumFractionDigits:2})}
+function money(n){var v=(Math.round(n*100)/100).toLocaleString(undefined,{maximumFractionDigits:2});return S.after?v+' '+S.cur:S.cur+v}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 
@@ -240,7 +248,7 @@ function setType(t){
   $('bE').classList.toggle('on',t==='expense');$('bI').classList.toggle('on',t==='income');
   fillCats();
 }
-function inMonth(){var m=$('month').value;return S.items.filter(function(x){return x.date.slice(0,7)===m})}
+function inMonth(){var m=$('month').value;return m==='all'?S.items.slice():S.items.filter(function(x){return x.date.slice(0,7)===m})}
 function group(arr,key){var o={};arr.forEach(function(x){o[x[key]]=(o[x[key]]||0)+x.amount});return Object.keys(o).map(function(k){return[k,o[k]]}).sort(function(a,b){return b[1]-a[1]})}
 function bars(rows,total,cls){
   if(!rows.length)return '<p class="empty">Nothing yet.</p>';
@@ -248,7 +256,7 @@ function bars(rows,total,cls){
     return '<div class="bar"><span>'+esc(r[0])+'</span><div class="track"><div class="fill '+cls+'" style="width:'+p+'%"></div></div><span>'+money(r[1])+' ('+Math.round(p)+'%)</span></div>'}).join('');
 }
 
-function render(){renderQuick();
+function render(){buildMonths($('month').value);renderQuick();
   var m=inMonth(),inc=m.filter(function(x){return x.type==='income'}),exp=m.filter(function(x){return x.type==='expense'});
   var tI=inc.reduce(function(a,x){return a+x.amount},0),tE=exp.reduce(function(a,x){return a+x.amount},0);
   $('tIn').textContent=money(tI);$('tOut').textContent=money(tE);
@@ -318,8 +326,8 @@ $('pCat').onchange=function(){pSubs()};
 $('quick').onclick=function(e){
   var u=e.target.getAttribute&&e.target.getAttribute('data-use'),ed=e.target.getAttribute&&e.target.getAttribute('data-edit');
   if(u){var p=S.presets.filter(function(x){return String(x.id)===u})[0];if(!p)return;
-    S.items.push({id:Date.now(),type:p.type,date:today(),cat:p.cat,sub:p.sub,amount:p.amount,note:p.note||''});
-    save();$('month').value=today().slice(0,7);render();
+    S.items.push({id:uid(),type:p.type,date:today(),cat:p.cat,sub:p.sub,amount:p.amount,note:p.note||''});
+    save();setMonth(today().slice(0,7));
     $('qmsg').textContent='Added '+p.name+' ('+money(p.amount)+') for '+today()+'.'}
   if(ed){var q=S.presets.filter(function(x){return String(x.id)===ed})[0];if(!q)return;
     editing=q.id;$('pName').value=q.name;$('pAmt').value=q.amount;$('pType').value=q.type;pCats(q.cat);pSubs(q.sub);$('pNote').value=q.note||'';
@@ -405,6 +413,27 @@ function cancelEdit(){
 }
 $('cancelEdit').onclick=function(){cancelEdit();show('hist')};
 
+function uid(){uid.n=(uid.n||0)+1;return Date.now()*1000+uid.n%1000}
+function keyOf(x){return [x.date,x.type,x.cat,x.sub,x.amount,x.note||''].join('|')}
+var MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function monthName(m){return MN[+m.slice(5,7)-1]+' '+m.slice(0,4)}
+function buildMonths(sel){
+  sel=sel||today().slice(0,7);
+  var set={};S.items.forEach(function(x){set[x.date.slice(0,7)]=1});set[today().slice(0,7)]=1;if(sel!=='all')set[sel]=1;
+  $('month').innerHTML='<option value="all">All time</option>'+Object.keys(set).sort().reverse().map(function(m){return '<option value="'+m+'">'+monthName(m)+'</option>'}).join('');
+  $('month').value=sel;
+}
+function setMonth(m){buildMonths(m);render()}
+$('showIt').onclick=function(){setMonth($('showIt').dataset.m);$('showIt').hidden=true};
+function setCurUI(){
+  if(['MAD','DH','$','€','£'].indexOf(S.cur)>-1){$('curSel').value=S.cur;$('curL').hidden=true}
+  else{$('curSel').value='custom';$('curL').hidden=false;$('cur').value=S.cur}
+}
+$('curSel').onchange=function(){
+  var v=$('curSel').value;
+  if(v==='custom'){$('curL').hidden=false;$('cur').focus();return}
+  $('curL').hidden=true;S.cur=v;S.after=(v==='MAD'||v==='DH');save();render();
+};
 function toCSV(){
   var q=function(s){return '"'+String(s).replace(/"/g,'""')+'"'};
   return 'date,type,category,subtype,amount,comment\n'+S.items.map(function(x){return [x.date,x.type,q(x.cat),q(x.sub),x.amount,q(x.note||'')].join(',')}).join('\n');
@@ -418,28 +447,31 @@ $('month').onchange=render;
 $('add').onclick=function(){
   var a=parseFloat($('amt').value);
   if(!(a>0)){$('msg').textContent='Enter an amount greater than 0.';return}
-  var rec={id:Date.now(),type:type,date:$('date').value||today(),cat:$('cat').value,sub:$('sub').value,amount:a,note:$('note').value.trim()};
+  var rec={id:uid(),type:type,date:$('date').value||today(),cat:$('cat').value,sub:$('sub').value,amount:a,note:$('note').value.trim()};
   if(editingId!==null){S.items=S.items.map(function(x){return x.id===editingId?Object.assign({},rec,{id:editingId}):x})}else S.items.push(rec);
   if($('rem').checked){var it=rec;S.presets.push({id:Date.now()+1,name:it.note||it.sub,type:it.type,cat:it.cat,sub:it.sub,amount:it.amount,note:it.note});$('rem').checked=false}
   save();$('amt').value='';$('note').value='';$('msg').textContent='Saved.';
-  $('month').value=($('date').value||today()).slice(0,7);render();
-  if(editingId!==null){cancelEdit();show('hist')}
+  var em=rec.date.slice(0,7),sel=$('month').value;
+  if(editingId!==null){setMonth(sel==='all'?'all':em);cancelEdit();show('hist');return}
+  render();$('showIt').hidden=true;
+  $('msg').textContent='Saved: '+rec.cat+' · '+rec.sub+', '+money(rec.amount)+' on '+rec.date+'.';
+  if(sel!=='all'&&em!==sel){$('msg').textContent+=' It is outside the month you are viewing.';$('showIt').textContent='Show '+monthName(em);$('showIt').dataset.m=em;$('showIt').hidden=false}
 };
 $('list').onclick=$('recent').onclick=function(e){var ed=e.target.getAttribute&&e.target.getAttribute('data-edit');if(ed){startEdit(ed);return}var id=e.target.getAttribute&&e.target.getAttribute('data-id');if(!id)return;if(String(editingId)===id)cancelEdit();
   S.items=S.items.filter(function(x){return String(x.id)!==id});save();render()};
 $('exp').onclick=function(){$('csv').value=toCSV();$('csv').select();try{document.execCommand('copy')}catch(e){}};
 $('imp').onclick=function(){
-  var lines=$('csv').value.split('\n').slice(1).filter(function(l){return l.trim()}),n=0;
+  var lines=$('csv').value.split('\n').slice(1).filter(function(l){return l.trim()}),n=0,skipped=0,had={},seenCsv={};S.items.forEach(function(x){var k=keyOf(x);had[k]=(had[k]||0)+1});
   lines.forEach(function(l,i){var p=parseLine(l),a=parseFloat(p[4]);
-    if(p.length>=5&&a>0&&/^\d{4}-\d{2}-\d{2}$/.test(p[0])){S.items.push({id:Date.now()+i,date:p[0],type:p[1]==='income'?'income':'expense',cat:p[2],sub:p[3],amount:a,note:p[5]||''});n++}});
-  save();render();$('msg').textContent='Imported '+n+' entries.';
+    if(p.length>=5&&a>0&&/^\d{4}-\d{2}-\d{2}$/.test(p[0])){var r2={id:uid(),date:p[0],type:p[1]==='income'?'income':'expense',cat:p[2],sub:p[3],amount:a,note:p[5]||''};var k2=keyOf(r2);seenCsv[k2]=(seenCsv[k2]||0)+1;if(seenCsv[k2]<=(had[k2]||0))skipped++;else{S.items.push(r2);n++}}});
+  save();render();$('ioMsg').textContent='Imported '+n+' entries'+(skipped?', skipped '+skipped+' that already existed':'')+'.';
 };
 $('clr').onclick=function(){if($('clr').dataset.sure){S.items=[];save();render();$('clr').textContent='Delete everything';delete $('clr').dataset.sure}
   else{$('clr').dataset.sure=1;$('clr').textContent='Tap again to confirm'}};
-$('cur').oninput=function(){S.cur=$('cur').value||'';save();render()};
+$('cur').oninput=function(){S.cur=$('cur').value||'';S.after=!/^[$€£¥]$/.test(S.cur);save();render()};
 
 load();
-$('cur').value=S.cur;$('date').value=today();$('month').value=today().slice(0,7);
+setCurUI();$('date').value=today();buildMonths(today().slice(0,7));
 setType('expense');render();renderManage();show('home');
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
